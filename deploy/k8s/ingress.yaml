@@ -1,11 +1,11 @@
-# https://notify.fellor-horo.org -> mailer. Certificate from Let's Encrypt (cert-manager, DNS-01 via Cloudflare).
+# https://notify-assetstore.fellor-horo.org -> mailer. Certificate from Let's Encrypt (cert-manager, DNS-01 via Cloudflare).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: notify
 spec:
   secretName: notify-tls
-  dnsNames: [notify.fellor-horo.org]
+  dnsNames: [notify-assetstore.fellor-horo.org]
   issuerRef: { kind: ClusterIssuer, name: letsencrypt }
 ---
 apiVersion: networking.k8s.io/v1
@@ -17,10 +17,10 @@ metadata:
 spec:
   ingressClassName: traefik
   tls:
-    - hosts: [notify.fellor-horo.org]
+    - hosts: [notify-assetstore.fellor-horo.org]
       secretName: notify-tls
   rules:
-    - host: notify.fellor-horo.org
+    - host: notify-assetstore.fellor-horo.org
       http:
         paths:
           - path: /

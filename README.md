@@ -1,7 +1,7 @@
 # assetStore-mailer
 
 Posílá e-maily o reportech z [Asset Store](https://github.com/Unicorn-University-Team/assetStore). Asset Store
-běží na AWS, mailer zvlášť na VPS (k3s) na adrese **https://notify.fellor-horo.org**.
+běží na AWS, mailer zvlášť na VPS (k3s) na adrese **https://notify-assetstore.fellor-horo.org**.
 
 ```
 Asset Store (AWS)                                   VPS, namespace assetstore-mail
@@ -63,7 +63,7 @@ deploy/create-secrets.sh                              # hesla a API klíč (do g
 kubectl apply -f deploy/argocd/application.yaml       # ArgoCD začne hlídat deploy/k8s
 ```
 
-DNS: `A notify.fellor-horo.org → 185.193.66.154` v Cloudflare. Certifikát vystaví cert-manager sám.
+DNS: `A notify-assetstore.fellor-horo.org → 185.193.66.154` v Cloudflare. Certifikát vystaví cert-manager sám.
 
 Skutečné odesílání: `SMTP_URL='smtps://…' deploy/create-secrets.sh` (SMTP údaje z Amazon SES, odesílatel
 `support@fellor-horo.org`). API klíč pro Asset Store vypíše `deploy/create-secrets.sh` na konci.
