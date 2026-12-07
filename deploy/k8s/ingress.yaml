@@ -1,0 +1,29 @@
+# https://notify.fellor-horo.org -> mailer. Certificate from Let's Encrypt (cert-manager, DNS-01 via Cloudflare).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: notify
+spec:
+  secretName: notify-tls
+  dnsNames: [notify.fellor-horo.org]
+  issuerRef: { kind: ClusterIssuer, name: letsencrypt }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: assetstore-mailer
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [notify.fellor-horo.org]
+      secretName: notify-tls
+  rules:
+    - host: notify.fellor-horo.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: assetstore-mailer, port: { name: http } }

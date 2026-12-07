@@ -1,0 +1,19 @@
+# Applied once on the server: kubectl apply -f deploy/argocd/application.yaml
+# ArgoCD then keeps the cluster in sync with deploy/k8s on main.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: assetstore-mailer
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Unicorn-University-Team/assetStore-mailer.git
+    targetRevision: main
+    path: deploy/k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: assetstore-mail
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]
