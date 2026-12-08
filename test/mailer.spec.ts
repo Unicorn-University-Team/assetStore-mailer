@@ -164,6 +164,21 @@ describe('assetStore-mailer', () => {
     }
   });
 
+  it('M-10: a new user gets one welcome e-mail with a link to the site, also when identity sends it twice', async () => {
+    const user = { userId: randomUUID(), email: 'new@mail.cz', username: 'new_<user>', role: 'user' };
+    const body = { type: 'userRegistered', user: { id: user.userId }, recipients: [user] };
+    expect(await (await post(body)).json()).toEqual({ queued: true, emails: 1 });
+    expect(await (await post(body)).json()).toEqual({ queued: false, emails: 0 });
+
+    const sent = await deliver();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: 'new@mail.cz', subject: 'Welcome on board!' });
+    expect(sent[0]?.text).toContain('Hi new_<user>,');
+    expect(sent[0]?.text).toContain(testEnv.siteUrl);
+    expect(sent[0]?.html).toContain('new_&lt;user&gt;');
+    expect((await post({ type: 'userRegistered', user: { id: 'x' }, recipients: [user] })).status).toBe(400);
+  });
+
   it('M-08: SMTP_URL becomes nodemailer options with short timeouts; /health says how mail goes', async () => {
     expect(smtpOptions('smtps://AKIA123:a%2Bb%2Fc%3D@email-smtp.eu-central-1.amazonaws.com:465')).toMatchObject({
       host: 'email-smtp.eu-central-1.amazonaws.com', port: 465, secure: true,

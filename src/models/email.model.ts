@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../db/prisma';
-import { eventKey, type ReportEvent } from '../events';
+import { eventKey, type MailEvent } from '../events';
 import type { Email } from '../generated/prisma/client';
 import type { RenderedEmail } from '../letters';
 
@@ -25,7 +25,7 @@ export interface NewEmail extends RenderedEmail {
 
 export const EventModel = {
   // Stores the event and its e-mails, both or nothing. The same report and type again -> false, nothing stored.
-  async add(event: ReportEvent, emails: NewEmail[], now: Date): Promise<boolean> {
+  async add(event: MailEvent, emails: NewEmail[], now: Date): Promise<boolean> {
     return prisma.$transaction(async (tx) => {
       const id = randomUUID();
       const { count } = await tx.event.createMany({

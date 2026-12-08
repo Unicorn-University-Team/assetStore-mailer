@@ -1,28 +1,38 @@
 import { HttpError } from './http';
 
-// What Asset Store tells us about a report (POST /v1/events), with the people to e-mail already resolved
-// (Asset Store's identity service knows the addresses; the mailer keeps no users of its own).
-export const EVENT_TYPES = ['reportCreated', 'reportResolved', 'reportRejected'] as const;
+// What Asset Store tells us (POST /v1/events): a report changed, or a new user registered. The people to e-mail come
+// already resolved (Asset Store's identity service knows the addresses; the mailer keeps no users of its own).
+export const REPORT_EVENT_TYPES = ['reportCreated', 'reportResolved', 'reportRejected'] as const;
+export const EVENT_TYPES = [...REPORT_EVENT_TYPES, 'userRegistered'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
-export const ROLES = ['author', 'owner', 'admin'] as const;
+export const ROLES = ['author', 'owner', 'admin', 'user'] as const;
 export type Role = (typeof ROLES)[number];
 
 export interface Recipient {
   userId: string;
   email: string;
   username: string;
-  // author of the report, owner of the reported asset, or an admin
+  // author of the report, owner of the reported asset, an admin; or the new user (userRegistered)
   role: Role;
 }
 
 export interface ReportEvent {
-  type: EventType;
+  type: (typeof REPORT_EVENT_TYPES)[number];
   report: { id: string; assetId: string | null; assetName: string; reason: string };
   // reportResolved only: the owner's account after the violation was added.
   assetOwner?: { status: string; confirmedViolations: number };
   recipients: Recipient[];
 }
+
+// Sent by identity right after a registration: a welcome e-mail to the new user.
+export interface WelcomeEvent {
+  type: 'userRegistered';
+  user: { id: string };
+  recipients: Recipient[];
+}
+
+export type MailEvent = ReportEvent | WelcomeEvent;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Simple on purpose (no backtracking); the length is checked before it runs.
@@ -49,10 +59,16 @@ function email(value: unknown, field: string): string {
 }
 
 // Checks the body of POST /v1/events and keeps only the known fields.
-export function readEvent(body: unknown): ReportEvent {
+export function readEvent(body: unknown): MailEvent {
   const raw = (body ?? {}) as Record<string, unknown>;
   const type = EVENT_TYPES.find((item) => item === raw.type);
   if (!type) throw new HttpError(400, `"type" must be one of: ${EVENT_TYPES.join(', ')}`);
+  const recipients = readRecipients(raw.recipients);
+
+  if (type === 'userRegistered') {
+    const user = (raw.user ?? {}) as Record<string, unknown>;
+    return { type, user: { id: uuid(user.id, 'user.id') }, recipients };
+  }
 
   const report = (raw.report ?? {}) as Record<string, unknown>;
   const event: ReportEvent = {
@@ -63,7 +79,7 @@ export function readEvent(body: unknown): ReportEvent {
       assetName: text(report.assetName, 'report.assetName', 100),
       reason: text(report.reason, 'report.reason', 40),
     },
-    recipients: [],
+    recipients,
   };
 
   if (type === 'reportResolved') {
@@ -74,13 +90,16 @@ export function readEvent(body: unknown): ReportEvent {
     }
     event.assetOwner = { status: text(owner.status, 'assetOwner.status', 20), confirmedViolations };
   }
+  return event;
+}
 
-  if (!Array.isArray(raw.recipients) || raw.recipients.length > MAX_RECIPIENTS) {
+function readRecipients(value: unknown): Recipient[] {
+  if (!Array.isArray(value) || value.length > MAX_RECIPIENTS) {
     throw new HttpError(400, `"recipients" must be a list of at most ${MAX_RECIPIENTS}`);
   }
-  event.recipients = raw.recipients.map((item: unknown, index) => {
+  return value.map((item: unknown, index) => {
     const recipient = (item ?? {}) as Record<string, unknown>;
-    const role = ROLES.find((value) => value === recipient.role);
+    const role = ROLES.find((role) => role === recipient.role);
     if (!role) throw new HttpError(400, `"recipients[${index}].role" must be one of: ${ROLES.join(', ')}`);
     return {
       userId: uuid(recipient.userId, `recipients[${index}].userId`),
@@ -89,10 +108,9 @@ export function readEvent(body: unknown): ReportEvent {
       role,
     };
   });
-  return event;
 }
 
-// A retry of the same event (same report, same type) is stored only once.
-export function eventKey(event: ReportEvent): string {
-  return `${event.type}:${event.report.id}`;
+// A retry of the same event (same report and type, or the same new user) is stored only once.
+export function eventKey(event: MailEvent): string {
+  return event.type === 'userRegistered' ? `${event.type}:${event.user.id}` : `${event.type}:${event.report.id}`;
 }

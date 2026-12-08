@@ -22,14 +22,25 @@ community ──zjistí adresy u identity──▶ POST /v1/events ──▶ mai
 }
 ```
 
+Po registraci (posílá identity):
+
+```json
+{
+  "type": "userRegistered",
+  "user": { "id": "uuid" },
+  "recipients": [{ "userId": "uuid", "email": "…", "username": "…", "role": "user" }]
+}
+```
+
 `assetOwner` jen u `reportResolved`. Odpověď **202** `{ "queued": true, "emails": 2 }`; stejná událost (typ + report)
-podruhé → `{ "queued": false }`, nic se nepošle znovu. Špatný klíč **401**, špatné tělo **400**.
+(nebo `userRegistered` + uživatel) podruhé → `{ "queued": false }`, nic se nepošle znovu. Špatný klíč **401**, špatné tělo **400**.
 
 | Událost | Komu (podle `role`) |
 |---|---|
 | `reportCreated` | `author` (potvrzení), `admin` (nový report, odkaz na `/admin/reports/:id`) |
 | `reportResolved` | `author` (přijato), `owner` (počet potvrzených porušení z 5, případně zablokování) |
 | `reportRejected` | `author` (zamítnuto) |
+| `userRegistered` | `user` (uvítání „Welcome on board!“ s odkazem na web) |
 
 Ostatní role se u dané události ignorují; jeden uživatel dostane k události nejvýš jeden e-mail.
 

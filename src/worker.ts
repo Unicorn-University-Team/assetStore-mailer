@@ -1,5 +1,5 @@
 import { env } from './config/env';
-import type { ReportEvent } from './events';
+import type { MailEvent } from './events';
 import { isDeliverable } from './deliverable';
 import { lettersFor, render } from './letters';
 import type { Mailer } from './mailer';
@@ -8,7 +8,7 @@ import { EmailModel, type NewEmail } from './models/email.model';
 // The e-mails of one event: for every letter, the recipients with its role. One e-mail per user: an admin who
 // reported the asset gets the author's letter only (letters come author first). Reserved addresses (demo accounts,
 // see deliverable.ts) get none.
-export function emailsFor(event: ReportEvent): NewEmail[] {
+export function emailsFor(event: MailEvent): NewEmail[] {
   const emails: NewEmail[] = [];
   const seen = new Set<string>();
   for (const letter of lettersFor(event, env.siteUrl)) {

@@ -1,7 +1,8 @@
-import type { ReportEvent } from './events';
+import type { MailEvent } from './events';
 
-// Who gets a letter: the author of the report, the owner of the reported asset, or an admin (role of a recipient).
-export type Audience = 'author' | 'owner' | 'admin';
+// Who gets a letter (role of a recipient): the author of the report, the owner of the reported asset, an admin, or
+// the new user of a welcome letter.
+export type Audience = 'author' | 'owner' | 'admin' | 'user';
 
 export interface Letter {
   audience: Audience;
@@ -34,7 +35,21 @@ function reasonLabel(reason: string): string {
 }
 
 // The letters one event makes, one per role. Asset Store sends the recipients with their roles.
-export function lettersFor(event: ReportEvent, siteUrl: string): Letter[] {
+export function lettersFor(event: MailEvent, siteUrl: string): Letter[] {
+  if (event.type === 'userRegistered') {
+    return [
+      {
+        audience: 'user',
+        subject: 'Welcome on board!',
+        paragraphs: [
+          'Welcome to Asset Store, your account is ready.',
+          'Browse the catalogue for 2D, 3D and sound assets, download what you need and leave a review. Have something of your own? Publish it and share it with everyone.',
+          'If you did not create this account, you can ignore this e-mail.',
+        ],
+        link: { label: 'Open Asset Store', url: siteUrl },
+      },
+    ];
+  }
   const { report } = event;
   const asset = `“${report.assetName}”`;
   const reason = reasonLabel(report.reason);
