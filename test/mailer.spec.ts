@@ -7,13 +7,14 @@ vi.mock('../src/config/env', async () => ({ env: (await import('./helpers/db.js'
 vi.mock('../src/db/prisma', async () => ({ prisma: (await import('./helpers/db.js')).db }));
 
 import { app } from '../src/app';
+import { isDeliverable } from '../src/deliverable';
 import { smtpOptions } from '../src/mailer';
 import { MAX_ATTEMPTS } from '../src/models/email.model';
 import { sendEmails } from '../src/worker';
 
-const author = { userId: randomUUID(), email: 'author@example.test', username: 'author', role: 'author' };
-const owner = { userId: randomUUID(), email: 'owner@example.test', username: 'owner', role: 'owner' };
-const admin = { userId: randomUUID(), email: 'admin@example.test', username: 'admin', role: 'admin' };
+const author = { userId: randomUUID(), email: 'author@mail.cz', username: 'author', role: 'author' };
+const owner = { userId: randomUUID(), email: 'owner@mail.cz', username: 'owner', role: 'owner' };
+const admin = { userId: randomUUID(), email: 'admin@mail.cz', username: 'admin', role: 'admin' };
 
 describe('assetStore-mailer', () => {
   let server: Server;
@@ -59,7 +60,7 @@ describe('assetStore-mailer', () => {
     expect(await response.json()).toEqual({ queued: true, emails: 2 });
 
     const sent = await deliver();
-    expect(sent.map((email) => email.to).sort()).toEqual(['admin@example.test', 'author@example.test']);
+    expect(sent.map((email) => email.to).sort()).toEqual(['admin@mail.cz', 'author@mail.cz']);
     const toAuthor = sent.find((email) => email.to === author.email);
     expect(toAuthor?.subject).toBe('We received your report: Low-poly <b>tree</b>');
     expect(toAuthor?.text).toContain('Copyright infringement');
@@ -82,7 +83,7 @@ describe('assetStore-mailer', () => {
   it('M-03: an accepted report tells the owner the violation count, or that the account is suspended', async () => {
     await post(event('reportResolved', { assetOwner: { status: 'ACTIVE', confirmedViolations: 2 } }));
     let sent = await deliver();
-    expect(sent.map((email) => email.to).sort()).toEqual(['author@example.test', 'owner@example.test']);
+    expect(sent.map((email) => email.to).sort()).toEqual(['author@mail.cz', 'owner@mail.cz']);
     expect(sent.find((email) => email.to === owner.email)?.text).toContain('2 of 5 confirmed violations');
 
     await post(event('reportResolved', { assetOwner: { status: 'SUSPENDED', confirmedViolations: 5 } }));
@@ -146,6 +147,21 @@ describe('assetStore-mailer', () => {
     const second = fakeMailer();
     await Promise.all([sendEmails(first.mailer, now), sendEmails(second.mailer, now)]);
     expect(first.sent.length + second.sent.length).toBe(2);
+  });
+
+  it('M-09: reserved addresses of demo accounts get no e-mail, the others still do', async () => {
+    const demoAdmin = { userId: randomUUID(), email: 'demo_admin@demo.assetstore.test', username: 'demo_admin', role: 'admin' };
+    const seedAdmin = { userId: randomUUID(), email: 'seed@mail.example.com', username: 'seed', role: 'admin' };
+    const response = await post(event('reportCreated', { recipients: [author, admin, demoAdmin, seedAdmin] }));
+    expect(await response.json()).toEqual({ queued: true, emails: 2 });
+    expect((await deliver()).map((email) => email.to).sort()).toEqual(['admin@mail.cz', 'author@mail.cz']);
+
+    for (const address of ['a@x.test', 'a@x.EXAMPLE', 'a@x.invalid', 'a@localhost', 'a@example.org', 'a@example.com.']) {
+      expect(isDeliverable(address), address).toBe(false);
+    }
+    for (const address of ['a@gmail.com', 'a@email.cz', 'a@myexample.com', 'a@test.cz']) {
+      expect(isDeliverable(address), address).toBe(true);
+    }
   });
 
   it('M-08: SMTP_URL becomes nodemailer options with short timeouts; /health says how mail goes', async () => {

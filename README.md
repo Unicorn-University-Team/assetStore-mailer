@@ -40,6 +40,8 @@ Ostatní role se u dané události ignorují; jeden uživatel dostane k událost
 - Událost a její e-maily se uloží najednou (`src/models/email.model.ts`). Worker každých 5 s pošle, co je na řadě.
 - Nepovedené odeslání se zkusí znovu za 1 min, 5 min, 15 min, 1 h, 3 h a 6 h, potom `failed` + `last_error`.
 - E-mail se před odesláním zabere, takže ani dva běžící pody ho nepošlou dvakrát. SIGTERM dokončí rozjeté kolo.
+- Na rezervované adresy (`.test`, `.example`, `.invalid`, `.localhost`, `.local`, `example.com/.net/.org`) se nic
+  nevytváří (`src/deliverable.ts`): demo účty by jen vracely bounce a ty kazí reputaci SES účtu.
 - Každý e-mail končí prosbou označit ho jako „Not spam“; uživatelský text je v HTML escapovaný.
 
 ## Vývoj
