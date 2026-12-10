@@ -91,9 +91,9 @@ describe('assetStore-mailer', () => {
     expect(sent.find((email) => email.to === owner.email)?.text).toContain('your account has been suspended');
   });
 
-  it('M-04: a rejected report e-mails only the author; an admin who reported gets one e-mail', async () => {
+  it('M-04: a rejected report e-mails author and owner; an admin who reported gets one e-mail', async () => {
     await post(event('reportRejected'));
-    expect((await deliver()).map((email) => email.to)).toEqual([author.email]);
+    expect((await deliver()).map((email) => email.to)).toEqual([author.email, owner.email]);
 
     const adminAuthor = { ...admin, role: 'author' };
     await post(event('reportCreated', { recipients: [adminAuthor, admin] }));
@@ -116,7 +116,7 @@ describe('assetStore-mailer', () => {
   });
 
   it('M-06: a refused e-mail is retried later and given up after the last attempt', async () => {
-    await post(event('reportRejected'));
+    await post(event('reportRejected', {recipients: [author]}));
     let now = new Date();
     const { mailer, sent, failNext } = fakeMailer();
     failNext(1);
@@ -130,7 +130,7 @@ describe('assetStore-mailer', () => {
     expect(sent).toHaveLength(1);
     expect(db.email.rows[0]).toMatchObject({ status: 'sent', attempts: 2 });
 
-    await post(event('reportRejected'));
+    await post(event('reportRejected', {recipients: [author]}));
     failNext(100);
     for (let i = 0; i < MAX_ATTEMPTS; i++) {
       const pending = db.email.rows.find((row) => row.status === 'pending');

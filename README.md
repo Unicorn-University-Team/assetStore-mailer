@@ -39,7 +39,7 @@ Po registraci (posílá identity):
 |---|---|
 | `reportCreated` | `author` (potvrzení), `admin` (nový report, odkaz na `/admin/reports/:id`) |
 | `reportResolved` | `author` (přijato), `owner` (počet potvrzených porušení z 5, případně zablokování) |
-| `reportRejected` | `author` (zamítnuto) |
+| `reportRejected` | `author` (zamítnuto), `owner` (zamítnuto) |
 | `userRegistered` | `user` (uvítání „Welcome on board!“ s odkazem na web) |
 
 Ostatní role se u dané události ignorují; jeden uživatel dostane k události nejvýš jeden e-mail.
