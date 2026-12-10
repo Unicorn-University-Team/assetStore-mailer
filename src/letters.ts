@@ -114,6 +114,15 @@ export function lettersFor(event: MailEvent, siteUrl: string): Letter[] {
           ],
           link: assetLink,
         },
+        {
+          audience: 'owner',
+          subject: `A report on your asset was rejected: ${report.assetName}`,
+          paragraphs: [
+            `Your asset ${asset} was reported for: ${reason}.`,
+            `An admin reviewed the report and rejected it. Your asset remains available on Asset Store.`
+          ],
+          link: assetLink,
+        }
       ];
   }
 }
