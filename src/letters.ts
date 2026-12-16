@@ -50,6 +50,20 @@ export function lettersFor(event: MailEvent, siteUrl: string): Letter[] {
       },
     ];
   }
+  if (event.type === 'emailVerification') {
+    return [
+      {
+        audience: 'user',
+        subject: 'Confirm your e-mail',
+        paragraphs: [
+          'Confirm your e-mail address to finish creating your Asset Store account. The link works once, for 24 hours.',
+          'If you did not create this account, you can ignore this e-mail.',
+        ],
+        // The token is after "#", so it never reaches a server in a URL.
+        link: { label: 'Confirm e-mail', url: `${siteUrl}/verify-email#token=${event.verification.token}` },
+      },
+    ];
+  }
   const { report } = event;
   const asset = `“${report.assetName}”`;
   const reason = reasonLabel(report.reason);
@@ -114,7 +128,7 @@ export function lettersFor(event: MailEvent, siteUrl: string): Letter[] {
           ],
           link: assetLink,
         },
-        {
+       {
           audience: 'owner',
           subject: `A report on your asset was rejected: ${report.assetName}`,
           paragraphs: [

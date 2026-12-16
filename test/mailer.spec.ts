@@ -179,6 +179,17 @@ describe('assetStore-mailer', () => {
     expect((await post({ type: 'userRegistered', user: { id: 'x' }, recipients: [user] })).status).toBe(400);
   });
 
+  it('M-11: a verification e-mail carries the token after "#"; every new link is a new e-mail', async () => {
+    const user = { userId: randomUUID(), email: 'new@mail.cz', username: 'new', role: 'user' };
+    const body = { type: 'emailVerification', verification: { id: randomUUID(), token: 'abc-DEF_123' }, recipients: [user] };
+    expect(await (await post(body)).json()).toEqual({ queued: true, emails: 1 });
+    expect(await (await post(body)).json()).toEqual({ queued: false, emails: 0 });
+    const again = { ...body, verification: { id: randomUUID(), token: 'xyz' } };
+    expect(await (await post(again)).json()).toEqual({ queued: true, emails: 1 });
+    expect((await deliver())[0]?.text).toContain(`${testEnv.siteUrl}/verify-email#token=abc-DEF_123`);
+    expect((await post({ ...body, verification: { id: randomUUID(), token: 'a b' } })).status).toBe(400);
+  });
+
   it('M-08: SMTP_URL becomes nodemailer options with short timeouts; /health says how mail goes', async () => {
     expect(smtpOptions('smtps://AKIA123:a%2Bb%2Fc%3D@email-smtp.eu-central-1.amazonaws.com:465')).toMatchObject({
       host: 'email-smtp.eu-central-1.amazonaws.com', port: 465, secure: true,

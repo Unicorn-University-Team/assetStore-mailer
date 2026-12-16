@@ -3,7 +3,7 @@ import { HttpError } from './http';
 // What Asset Store tells us (POST /v1/events): a report changed, or a new user registered. The people to e-mail come
 // already resolved (Asset Store's identity service knows the addresses; the mailer keeps no users of its own).
 export const REPORT_EVENT_TYPES = ['reportCreated', 'reportResolved', 'reportRejected'] as const;
-export const EVENT_TYPES = [...REPORT_EVENT_TYPES, 'userRegistered'] as const;
+export const EVENT_TYPES = [...REPORT_EVENT_TYPES, 'userRegistered', 'emailVerification'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 export const ROLES = ['author', 'owner', 'admin', 'user'] as const;
@@ -32,7 +32,14 @@ export interface WelcomeEvent {
   recipients: Recipient[];
 }
 
-export type MailEvent = ReportEvent | WelcomeEvent;
+// Sent by identity to prove that the address belongs to the new user. One id per sent link, so a resend is new mail.
+export interface VerificationEvent {
+  type: 'emailVerification';
+  verification: { id: string; token: string };
+  recipients: Recipient[];
+}
+
+export type MailEvent = ReportEvent | WelcomeEvent | VerificationEvent;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Simple on purpose (no backtracking); the length is checked before it runs.
@@ -68,6 +75,13 @@ export function readEvent(body: unknown): MailEvent {
   if (type === 'userRegistered') {
     const user = (raw.user ?? {}) as Record<string, unknown>;
     return { type, user: { id: uuid(user.id, 'user.id') }, recipients };
+  }
+
+  if (type === 'emailVerification') {
+    const verification = (raw.verification ?? {}) as Record<string, unknown>;
+    const token = text(verification.token, 'verification.token', 100);
+    if (!/^[A-Za-z0-9_-]+$/.test(token)) throw new HttpError(400, '"verification.token" must be base64url');
+    return { type, verification: { id: uuid(verification.id, 'verification.id'), token }, recipients };
   }
 
   const report = (raw.report ?? {}) as Record<string, unknown>;
@@ -112,5 +126,7 @@ function readRecipients(value: unknown): Recipient[] {
 
 // A retry of the same event (same report and type, or the same new user) is stored only once.
 export function eventKey(event: MailEvent): string {
-  return event.type === 'userRegistered' ? `${event.type}:${event.user.id}` : `${event.type}:${event.report.id}`;
+  if (event.type === 'userRegistered') return `${event.type}:${event.user.id}`;
+  if (event.type === 'emailVerification') return `${event.type}:${event.verification.id}`;
+  return `${event.type}:${event.report.id}`;
 }
