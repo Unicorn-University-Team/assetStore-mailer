@@ -10,4 +10,4 @@ resources:
   - ingress.yaml
 images:
   - name: ghcr.io/unicorn-university-team/assetstore-mailer
-    newTag: "6ef0edede8a2b53eaa3224fd55e2897ffac4c4fb"
+    newTag: "e9935ebcf34981ef79fd43dfd0cbb44e9d5a2354"
